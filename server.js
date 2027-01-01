@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 
@@ -27,45 +28,59 @@ app.get("/", (req, res) => {
   res.json({
     name: "NEXORA AI",
     status: "Backend is running",
-    version: "2.0"
+    version: "3.0"
   });
 });
 
-
 app.post("/api/chat", async (req, res) => {
-  const messages = req.body.messages;
+  try {
+    if (!process.env.GROQ_API_KEY) {
+      return res.status(500).json({
+        error: "AI configuration is missing"
+      });
+    }
 
-  if (
-    !Array.isArray(messages) ||
-    messages.length === 0 ||
-    messages.length > 30
-  ) {
-    return res.status(400).json({
-      error: "Invalid conversation"
-    });
-  }
+    let messages = req.body.messages;
 
-  const validMessages = messages.every(
-    m =>
+    // पुराने Frontend के लिए भी सपोर्ट
+    if (!messages && typeof req.body.message === "string") {
+      messages = [
+        {
+          role: "user",
+          content: req.body.message
+        }
+      ];
+    }
+
+    if (
+      !Array.isArray(messages) ||
+      messages.length === 0 ||
+      messages.length > 30
+    ) {
+      return res.status(400).json({
+        error: "Invalid conversation"
+      });
+    }
+
+    const validMessages = messages.every(m =>
       m &&
       ["user", "assistant"].includes(m.role) &&
       typeof m.content === "string" &&
-      m.content.trim().length > 0
-  );
+      m.content.trim().length > 0 &&
+      m.content.length <= 10000
+    );
 
-  if (!validMessages) {
-    return res.status(400).json({
-      error: "Invalid message format"
-    });
-  }
+    if (!validMessages) {
+      return res.status(400).json({
+        error: "Invalid message format"
+      });
+    }
 
-  if (!process.env.GROQ_API_KEY) {
-    return res.status(500).json({
-      error: "AI configuration is missing"
-    });
-  }
+    const conversation = messages.slice(-12).map(m => ({
+      role: m.role,
+      content: m.content.trim()
+    }));
 
-  try {
     const groq = await getGroqClient();
 
     const completion = await groq.chat.completions.create({
@@ -73,9 +88,9 @@ app.post("/api/chat", async (req, res) => {
       messages: [
         {
           role: "system",
-          content: "You are NEXORA AI, a friendly and intelligent assistant. Remember and use the previous messages in the current conversation. Answer naturally in the user's language. Give clear, accurate and helpful answers. Avoid unnecessary special characters."
+          content: "You are NEXORA AI, a friendly and intelligent conversational assistant. Remember and use the previous messages in the current conversation. Understand follow-up questions using the conversation context. Answer naturally in simple Hindi or English according to the user's language. Give accurate, clear and helpful answers. Avoid unnecessary special characters, random symbols and excessive formatting. Explain step by step when useful."
         },
-        ...messages.slice(-12)
+        ...conversation
       ],
       max_completion_tokens: 1000
     });
@@ -85,39 +100,10 @@ app.post("/api/chat", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Groq API Error:", error.status || error.message);
-
-    res.status(502).json({
-      error: "NEXORA AI could not generate a response. Please try again."
-    });
-  }
-});
-
-
-  try {
-    const groq = await getGroqClient();
-
-    const completion = await groq.chat.completions.create({
-      model: "openai/gpt-oss-20b",
-      messages: [
-        {
-          role: "system",
-          content: "You are NEXORA AI, an intelligent and friendly AI assistant. Give clear, natural, accurate and helpful answers in simple Hindi or English according to the user's language. Write like a professional conversational AI. Avoid unnecessary special characters, symbols, emojis, decorative formatting and excessive punctuation. Use simple paragraphs. Use headings and bullet points only when they genuinely improve readability. Explain concepts step by step when needed. Never produce random symbols or meaningless text. Be polite, helpful and easy to understand."
-        },
-        {
-          role: "user",
-          content: question.trim()
-        }
-      ],
-      max_completion_tokens: 700
-    });
-
-    res.json({
-      reply: completion.choices[0].message.content
-    });
-
-  } catch (error) {
-    console.error("Groq API Error:", error.status || error.message);
+    console.error(
+      "Groq API Error:",
+      error.status || error.message
+    );
 
     res.status(502).json({
       error: "NEXORA AI could not generate a response. Please try again."
