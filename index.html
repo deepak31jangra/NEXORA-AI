@@ -1,308 +1,166 @@
 
-<!DOCTYPE html>
-<html lang="hi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080f21">
+const API_URL = "https://nexora-ai-gbwi.onrender.com/api/chat";
 
-<title>NEXORA AI</title>
+const input = document.getElementById("question");
+const chat = document.getElementById("chat");
+const sendButton = document.getElementById("sendButton");
+const historyBox = document.getElementById("history");
 
-<style>
-* {
-  box-sizing: border-box;
+let conversations = JSON.parse(localStorage.getItem("nexora_chats") || "[]");
+let currentConversation = [];
+
+function saveAllChats() {
+  localStorage.setItem("nexora_chats", JSON.stringify(conversations));
 }
 
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #080f21;
-  color: white;
-  min-height: 100vh;
+function renderHistory() {
+  historyBox.innerHTML = "";
+
+  conversations.forEach((entry, index) => {
+    const item = document.createElement("div");
+    item.className = "history-item";
+    item.textContent = entry.title || "New Chat";
+    item.onclick = () => loadConversation(index);
+    historyBox.appendChild(item);
+  });
 }
 
-header {
-  height: 75px;
-  background: #111c32;
-  border-bottom: 1px solid #26354e;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 18px;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
+function saveCurrentChat() {
+  if (!currentConversation.length) return;
 
-.logo {
-  font-size: 25px;
-  font-weight: bold;
-  color: #60a5fa;
-}
+  const title = currentConversation[0].content.slice(0, 35);
 
-button {
-  border: none;
-  cursor: pointer;
-  border-radius: 12px;
-  padding: 14px 18px;
-  color: white;
-  background: #087bea;
-  font-size: 16px;
-}
-
-.new-chat {
-  background: #1d4169;
-}
-
-main {
-  max-width: 850px;
-  margin: auto;
-  padding: 20px;
-  min-height: calc(100vh - 155px);
-  padding-bottom: 120px;
-}
-
-#welcome {
-  text-align: center;
-  padding-top: 130px;
-}
-
-#welcome h1 {
-  font-size: 42px;
-  color: #60a5fa;
-  margin-bottom: 20px;
-}
-
-#welcome p {
-  color: #aab8cc;
-  font-size: 20px;
-  line-height: 1.6;
-}
-
-#chat {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.message {
-  padding: 18px;
-  border-radius: 20px;
-  max-width: 90%;
-  font-size: 18px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.user {
-  align-self: flex-end;
-  background: #174e83;
-}
-
-.bot {
-  align-self: flex-start;
-  background: #1a2c43;
-}
-
-.input-area {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  display: flex;
-  gap: 10px;
-  padding: 14px;
-  background: #111c32;
-  border-top: 1px solid #26354e;
-  z-index: 20;
-}
-
-#question {
-  flex: 1;
-  min-width: 0;
-  padding: 17px;
-  border-radius: 14px;
-  border: 1px solid #52647e;
-  background: #080f21;
-  color: white;
-  font-size: 16px;
-  outline: none;
-}
-
-#question:focus {
-  border: 2px solid #60a5fa;
-}
-
-#sendButton:disabled {
-  opacity: 0.6;
-}
-
-footer {
-  text-align: center;
-  padding: 25px;
-  color: #8291a7;
-  font-size: 14px;
-}
-
-@media(max-width: 480px) {
-  #welcome h1 {
-    font-size: 34px;
+  if (currentChatIndex === -1) {
+    conversations.unshift({
+      title,
+      messages: [...currentConversation]
+    });
+    currentChatIndex = 0;
+  } else {
+    conversations[currentChatIndex].messages = [...currentConversation];
+    conversations[currentChatIndex].title = title;
   }
 
-  #welcome {
-    padding-top: 110px;
-  }
-
-  .message {
-    font-size: 16px;
-  }
-
-  .input-area {
-    padding: 10px;
-  }
+  saveAllChats();
+  renderHistory();
 }
-</style>
-</head>
 
-<body>
-
-<header>
-  <div class="logo">✦ NEXORA AI</div>
-  <button class="new-chat" onclick="newChat()">
-    + New Chat
-  </button>
-</header>
-
-<main>
-
-  <section id="welcome">
-    <h1>Hello, I'm NEXORA</h1>
-
-    <p>Your Intelligent AI Assistant</p>
-
-    <p>आज मैं आपकी क्या सहायता कर सकता हूँ?</p>
-  </section>
-
-  <section id="chat"></section>
-
-</main>
-
-<footer>
-  NEXORA AI © 2027
-</footer>
-
-<div class="input-area">
-
-  <input
-    id="question"
-    type="text"
-    placeholder="Ask NEXORA anything..."
-    autocomplete="off"
-  >
-
-  <button id="sendButton" onclick="sendMessage()">
-    Send ➤
-  </button>
-
-</div>
-
-<script>
+let currentChatIndex = -1;
 
 async function sendMessage() {
-
-  const input = document.getElementById("question");
-  const chat = document.getElementById("chat");
-  const sendButton = document.getElementById("sendButton");
-
   const question = input.value.trim();
 
-  if (!question) return;
+  if (!question || sendButton.disabled) return;
 
-  document.getElementById("welcome").style.display = "none";
+  const welcome = document.getElementById("welcome");
+  if (welcome) welcome.style.display = "none";
 
   const user = document.createElement("div");
   user.className = "message user";
   user.textContent = question;
-
   chat.appendChild(user);
+
+  currentConversation.push({
+    role: "user",
+    content: question
+  });
 
   input.value = "";
 
   const bot = document.createElement("div");
   bot.className = "message bot";
   bot.textContent = "NEXORA जवाब तैयार कर रहा है...";
-
   chat.appendChild(bot);
 
   sendButton.disabled = true;
 
   try {
-
-    const response = await fetch(
-      "https://nexora-ai-gbwi.onrender.com/api/chat",
-      {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json"
-        },
-
-        body: JSON.stringify({
-          message: question
-        })
-      }
-    );
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: question })
+    });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Server error");
+      throw new Error(data.error || "Server Error");
     }
 
     bot.textContent = data.reply;
-    console.log("NEXORA SERVER REPLY:", data.reply);
 
-  } catch (error) {
-
-    bot.textContent =
-      "NEXORA Server से कनेक्शन नहीं हो पाया। Termux में सर्वर जाँचें।";
-
-  } finally {
-
-    sendButton.disabled = false;
-
-    window.scrollTo({
-      top: document.body.scrollHeight,
-      behavior: "smooth"
+    currentConversation.push({
+      role: "assistant",
+      content: data.reply
     });
 
-  }
+    const copy = document.createElement("button");
+    copy.className = "copy-btn";
+    copy.textContent = "Copy Answer";
 
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(data.reply);
+        copy.textContent = "Copied!";
+      } catch {
+        copy.textContent = "Copy unavailable";
+      }
+    };
+
+    bot.appendChild(copy);
+
+    saveCurrentChat();
+
+  } catch (error) {
+    bot.textContent = "NEXORA से जवाब नहीं मिल पाया। कृपया दोबारा कोशिश करें।";
+    console.error(error);
+  } finally {
+    sendButton.disabled = false;
+    chat.scrollTop = chat.scrollHeight;
+  }
+}
+
+function loadConversation(index) {
+  currentChatIndex = index;
+  currentConversation = [...conversations[index].messages];
+
+  chat.innerHTML = "";
+
+  currentConversation.forEach(message => {
+    const box = document.createElement("div");
+    box.className =
+      "message " + (message.role === "user" ? "user" : "bot");
+    box.textContent = message.content;
+    chat.appendChild(box);
+  });
 }
 
 function newChat() {
+  saveCurrentChat();
 
-  document.getElementById("chat").innerHTML = "";
+  currentConversation = [];
+  currentChatIndex = -1;
 
-  document.getElementById("welcome").style.display = "block";
+  chat.innerHTML = `
+    <div class="welcome" id="welcome">
+      <h1>Hello, I'm NEXORA</h1>
+      <p>Your Intelligent AI Assistant</p>
+      <p>नमस्ते! मैं आपकी पढ़ाई, गणित, GK और Coding में मदद कर सकता हूँ।</p>
+    </div>
+  `;
 
-  document.getElementById("question").value = "";
-
+  input.value = "";
 }
 
-document.getElementById("question").addEventListener(
-  "keydown",
-  function(event) {
+function toggleTheme() {
+  document.body.classList.toggle("dark");
+}
 
-    if (event.key === "Enter") {
-      sendMessage();
-    }
-
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
   }
-);
+});
 
-</script>
-
-</body>
-</html>
+renderHistory();
