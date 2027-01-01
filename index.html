@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080f21">
+
+<title>NEXORA AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #080f21;
+  color: white;
+  min-height: 100vh;
+}
+
+header {
+  height: 75px;
+  background: #111c32;
+  border-bottom: 1px solid #26354e;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.logo {
+  font-size: 25px;
+  font-weight: bold;
+  color: #60a5fa;
+}
+
+button {
+  border: none;
+  cursor: pointer;
+  border-radius: 12px;
+  padding: 14px 18px;
+  color: white;
+  background: #087bea;
+  font-size: 16px;
+}
+
+.new-chat {
+  background: #1d4169;
+}
+
+main {
+  max-width: 850px;
+  margin: auto;
+  padding: 20px;
+  min-height: calc(100vh - 155px);
+  padding-bottom: 120px;
+}
+
+#welcome {
+  text-align: center;
+  padding-top: 130px;
+}
+
+#welcome h1 {
+  font-size: 42px;
+  color: #60a5fa;
+  margin-bottom: 20px;
+}
+
+#welcome p {
+  color: #aab8cc;
+  font-size: 20px;
+  line-height: 1.6;
+}
+
+#chat {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.message {
+  padding: 18px;
+  border-radius: 20px;
+  max-width: 90%;
+  font-size: 18px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.user {
+  align-self: flex-end;
+  background: #174e83;
+}
+
+.bot {
+  align-self: flex-start;
+  background: #1a2c43;
+}
+
+.input-area {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  background: #111c32;
+  border-top: 1px solid #26354e;
+  z-index: 20;
+}
+
+#question {
+  flex: 1;
+  min-width: 0;
+  padding: 17px;
+  border-radius: 14px;
+  border: 1px solid #52647e;
+  background: #080f21;
+  color: white;
+  font-size: 16px;
+  outline: none;
+}
+
+#question:focus {
+  border: 2px solid #60a5fa;
+}
+
+#sendButton:disabled {
+  opacity: 0.6;
+}
+
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #8291a7;
+  font-size: 14px;
+}
+
+@media(max-width: 480px) {
+  #welcome h1 {
+    font-size: 34px;
+  }
+
+  #welcome {
+    padding-top: 110px;
+  }
+
+  .message {
+    font-size: 16px;
+  }
+
+  .input-area {
+    padding: 10px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">✦ NEXORA AI</div>
+  <button class="new-chat" onclick="newChat()">
+    + New Chat
+  </button>
+</header>
+
+<main>
+
+  <section id="welcome">
+    <h1>Hello, I'm NEXORA</h1>
+
+    <p>Your Intelligent AI Assistant</p>
+
+    <p>आज मैं आपकी क्या सहायता कर सकता हूँ?</p>
+  </section>
+
+  <section id="chat"></section>
+
+</main>
+
+<footer>
+  NEXORA AI © 2027
+</footer>
+
+<div class="input-area">
+
+  <input
+    id="question"
+    type="text"
+    placeholder="Ask NEXORA anything..."
+    autocomplete="off"
+  >
+
+  <button id="sendButton" onclick="sendMessage()">
+    Send ➤
+  </button>
+
+</div>
+
+<script>
+
+async function sendMessage() {
+
+  const input = document.getElementById("question");
+  const chat = document.getElementById("chat");
+  const sendButton = document.getElementById("sendButton");
+
+  const question = input.value.trim();
+
+  if (!question) return;
+
+  document.getElementById("welcome").style.display = "none";
+
+  const user = document.createElement("div");
+  user.className = "message user";
+  user.textContent = question;
+
+  chat.appendChild(user);
+
+  input.value = "";
+
+  const bot = document.createElement("div");
+  bot.className = "message bot";
+  bot.textContent = "NEXORA जवाब तैयार कर रहा है...";
+
+  chat.appendChild(bot);
+
+  sendButton.disabled = true;
+
+  try {
+
+    const response = await fetch(
+      "http://127.0.0.1:3000/api/chat",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          message: question
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Server error");
+    }
+
+    bot.textContent = data.reply;
+
+  } catch (error) {
+
+    bot.textContent =
+      "NEXORA Server से कनेक्शन नहीं हो पाया। Termux में सर्वर जाँचें।";
+
+  } finally {
+
+    sendButton.disabled = false;
+
+    window.scrollTo({
+      top: document.body.scrollHeight,
+      behavior: "smooth"
+    });
+
+  }
+
+}
+
+function newChat() {
+
+  document.getElementById("chat").innerHTML = "";
+
+  document.getElementById("welcome").style.display = "block";
+
+  document.getElementById("question").value = "";
+
+}
+
+document.getElementById("question").addEventListener(
+  "keydown",
+  function(event) {
+
+    if (event.key === "Enter") {
+      sendMessage();
+    }
+
+  }
+);
+
+</script>
+
+</body>
+</html>
